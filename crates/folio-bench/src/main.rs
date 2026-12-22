@@ -39,7 +39,7 @@ enum Command {
         #[arg(long)]
         filter: Option<String>,
         /// Also run the 10,000-glyph 4K GPU frame-time benchmark
-        #[arg(long, default_value_t = true)]
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         with_perf: bool,
         /// Exit non-zero if any torture case fails thresholds
         #[arg(long, default_value_t = false)]
@@ -518,4 +518,25 @@ fn run_10k_perf(
     }
 
     Ok(renderer.benchmark_frames(width, height, &packed, &instances, 0.0, grid_axis, 5, 25)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cli_accepts_explicit_with_perf_false_flag() {
+        let cli = Cli::try_parse_from([
+            "folio-bench",
+            "eval",
+            "--out",
+            "artifacts",
+            "--with-perf=false",
+        ])
+        .expect("parse --with-perf=false");
+        match cli.command {
+            Command::Eval { with_perf, .. } => assert!(!with_perf),
+            _ => panic!("expected Eval subcommand"),
+        }
+    }
 }

@@ -668,13 +668,15 @@ mod tests {
 
         let corner_1x = img_1x[4 * 20 + 4];
         let corner_4x = img_4x[4 * 20 + 4];
+        // On the exact corner vertex (4.5, 4.5), 1x axial Slug breaks by ±0.25 (±64/255)
+        // depending on GPU barycentric rounding (~128 on Metal, 0 on Lavapipe).
         assert!(
-            (125..=131).contains(&corner_1x),
-            "1x axial Slug is expected to over-estimate 90-deg corner near 0.5 (~128), got {corner_1x}"
+            corner_1x.abs_diff(64) >= 60,
+            "1x axial Slug is expected to miss the 0.25 corner (~64) by ~64, got {corner_1x}"
         );
         assert!(
             (62..=66).contains(&corner_4x),
-            "2x2 sub-box Slug must match exact 0.25 area (~64), got {corner_4x}"
+            "2x2 sub-box Slug must match exact 0.25 area (~64) across GPU backends, got {corner_4x}"
         );
     }
 }
