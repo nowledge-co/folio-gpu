@@ -32,6 +32,9 @@ enum Command {
         /// Optional dynamic glyph dilation in pixels (default 0.0 = pure analytic Slug)
         #[arg(long, default_value_t = 0.0)]
         dilation_px: f32,
+        /// Sub-pixel sampling grid axis (1 => 1x baseline, 2 => 4x 2x2 sub-box, 4 => 16x 4x4 sub-box)
+        #[arg(long, default_value_t = 1)]
+        grid_axis: u32,
         /// Optional substring filter to run only matching case IDs
         #[arg(long)]
         filter: Option<String>,
@@ -52,6 +55,8 @@ enum Command {
         width: u32,
         #[arg(long, default_value_t = 2160)]
         height: u32,
+        #[arg(long, default_value_t = 1)]
+        grid_axis: u32,
     },
 }
 
@@ -110,6 +115,7 @@ struct EvalReport {
     adapter_name: String,
     backend: String,
     dilation_px: f32,
+    gpu_grid_axis: u32,
     ssaa_axis: u32,
     total_cases: usize,
     passed_cases: usize,
@@ -127,6 +133,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             fonts_dir,
             out,
             dilation_px,
+            grid_axis,
             filter,
             with_perf,
             strict,
@@ -135,6 +142,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &fonts_dir,
             &out,
             dilation_px,
+            grid_axis,
             filter.as_deref(),
             with_perf,
             strict,
@@ -144,9 +152,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             glyphs,
             width,
             height,
+            grid_axis,
         } => {
             let renderer = SlugRenderer::new_headless()?;
-            let timing = run_10k_perf(&renderer, &fonts_dir, glyphs, width, height)?;
+            let timing = run_10k_perf(&renderer, &fonts_dir, glyphs, width, height, grid_axis)?;
             println!("{}", serde_json::to_string_pretty(&timing)?);
             Ok(())
         }
@@ -158,6 +167,7 @@ fn run_eval(
     fonts_dir: &Path,
     out_dir: &Path,
     dilation_px: f32,
+    grid_axis: u32,
     filter: Option<&str>,
     with_perf: bool,
     strict: bool,
@@ -170,12 +180,15 @@ fn run_eval(
 
     let mut font_cache: HashMap<String, FontAsset> = HashMap::new();
     let mut reports = Vec::new();
+    let grid_axis = grid_axis.max(1);
 
     println!(
-        "folio-bench | adapter={} ({}) | ssaa={}x ({}x area) | dilation={}px",
+        "folio-bench | adapter={} ({}) | gpu={}x ({}x{}) | cpu_ref={}x | dilation={}px",
         renderer.adapter_name(),
         renderer.backend_name(),
-        corpus.defaults.ssaa_axis,
+        grid_axis * grid_axis,
+        grid_axis,
+        grid_axis,
         corpus.defaults.ssaa_axis * corpus.defaults.ssaa_axis,
         dilation_px
     );
@@ -352,7 +365,14 @@ fn run_eval(
             &cpu_outlines,
             &cpu_rules,
         )?;
-        let gpu = renderer.render_gray(width, height, &packed, &gpu_instances, dilation_px)?;
+        let gpu = renderer.render_gray(
+            width,
+            height,
+            &packed,
+            &gpu_instances,
+            dilation_px,
+            grid_axis,
+        )?;
         let metrics = compare_gray(width, height, &golden, &gpu);
 
         let min_psnr = tc.min_psnr_db.unwrap_or(corpus.defaults.min_psnr_db);
@@ -402,11 +422,15 @@ fn run_eval(
     }
 
     let perf_4k_10k = if with_perf && filter.is_none() {
-        let timing = run_10k_perf(&renderer, fonts_dir, 10_000, 3840, 2160)?;
-        println!("{}", "-".repeat(88));
+        let timing = run_10k_perf(&renderer, fonts_dir, 10_000, 3840, 2160, grid_axis)?;
+        println!("{}", "-".repeat(96));
         println!(
-            "PERF 4K 10,000 mixed CJK/Math glyphs: median={:.3}ms mean={:.3}ms min={:.3}ms max={:.3}ms (target < 2.000ms)",
-            timing.median_ms, timing.mean_ms, timing.min_ms, timing.max_ms
+            "PERF 4K 10,000 mixed CJK/Math glyphs ({}x): median={:.3}ms mean={:.3}ms min={:.3}ms max={:.3}ms (target < 2.000ms)",
+            grid_axis * grid_axis,
+            timing.median_ms,
+            timing.mean_ms,
+            timing.min_ms,
+            timing.max_ms
         );
         Some(timing)
     } else {
@@ -421,6 +445,7 @@ fn run_eval(
         adapter_name: renderer.adapter_name().to_string(),
         backend: renderer.backend_name().to_string(),
         dilation_px,
+        gpu_grid_axis: grid_axis,
         ssaa_axis: corpus.defaults.ssaa_axis,
         total_cases: reports.len(),
         passed_cases,
@@ -453,6 +478,7 @@ fn run_10k_perf(
     glyph_count: usize,
     width: u32,
     height: u32,
+    grid_axis: u32,
 ) -> Result<BenchmarkTiming, Box<dyn std::error::Error>> {
     let cjk = FontAsset::from_file(
         "NotoSerifCJKsc-Regular.otf",
@@ -491,5 +517,5 @@ fn run_10k_perf(
         });
     }
 
-    Ok(renderer.benchmark_frames(width, height, &packed, &instances, 0.0, 5, 25)?)
+    Ok(renderer.benchmark_frames(width, height, &packed, &instances, 0.0, grid_axis, 5, 25)?)
 }

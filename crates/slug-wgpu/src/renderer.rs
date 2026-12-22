@@ -23,7 +23,7 @@ pub enum RenderError {
 struct Uniforms {
     viewport: [f32; 2],
     dilation_px: f32,
-    _pad: f32,
+    grid_axis: u32,
 }
 
 #[repr(C)]
@@ -202,6 +202,9 @@ impl SlugRenderer {
 
     /// Render packed Slug glyphs into an offscreen `width × height` `Rgba8Unorm` texture and
     /// return linear 8-bit grayscale coverage (`width * height` bytes).
+    ///
+    /// `grid_axis = 1` runs single-sample Slug; `grid_axis = 2` runs 4x (2×2 sub-box) SSAA;
+    /// `grid_axis = 4` runs 16x (4×4 sub-box) SSAA.
     pub fn render_gray(
         &self,
         width: u32,
@@ -209,12 +212,14 @@ impl SlugRenderer {
         packed: &PackedFontBuffer,
         instances: &[GlyphInstance],
         dilation_px: f32,
+        grid_axis: u32,
     ) -> Result<Vec<u8>, RenderError> {
         if width == 0 || height == 0 {
             return Err(RenderError::InvalidDimensions(width, height));
         }
 
-        let bind_group = self.build_bind_group(width, height, packed, instances, dilation_px);
+        let bind_group =
+            self.build_bind_group(width, height, packed, instances, dilation_px, grid_axis);
 
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("slug-offscreen"),
@@ -334,6 +339,7 @@ impl SlugRenderer {
         packed: &PackedFontBuffer,
         instances: &[GlyphInstance],
         dilation_px: f32,
+        grid_axis: u32,
         warmup_frames: u32,
         measured_frames: u32,
     ) -> Result<BenchmarkTiming, RenderError> {
@@ -341,7 +347,8 @@ impl SlugRenderer {
             return Err(RenderError::InvalidDimensions(width, height));
         }
 
-        let bind_group = self.build_bind_group(width, height, packed, instances, dilation_px);
+        let bind_group =
+            self.build_bind_group(width, height, packed, instances, dilation_px, grid_axis);
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("slug-bench-target"),
             size: wgpu::Extent3d {
@@ -428,11 +435,12 @@ impl SlugRenderer {
         packed: &PackedFontBuffer,
         instances: &[GlyphInstance],
         dilation_px: f32,
+        grid_axis: u32,
     ) -> wgpu::BindGroup {
         let uniforms = Uniforms {
             viewport: [width as f32, height as f32],
             dilation_px,
-            _pad: 0.0,
+            grid_axis: grid_axis.max(1),
         };
         let uniform_buf = self
             .device
@@ -628,6 +636,7 @@ mod tests {
                     glyph_index: gid,
                 }],
                 0.0,
+                1,
             )
             .expect("render square");
 
@@ -637,6 +646,35 @@ mod tests {
         assert!(
             (125..=131).contains(&half),
             "expected ~50% analytic AA coverage on half-covered edge, got {half}"
+        );
+    }
+
+    #[test]
+    fn gpu_slug_4x_subbox_eliminates_quarter_pixel_90deg_corner_bias() {
+        let renderer = SlugRenderer::new_headless().expect("headless wgpu adapter");
+        let sq = rect_band_glyph(0.0, 0.0, 1.0, 1.0);
+        let mut packed = PackedFontBuffer::default();
+        let gid = packed.push_glyph(&sq);
+
+        // Map [0, 1] x [0, 1] em -> [4.5, 14.5] x [4.5, 14.5] px.
+        // Pixel (4, 4) covers [4, 5] x [4, 5]; overlap is [4.5, 5] x [4.5, 5] => exact 2D area 0.25 (64/255).
+        let inst = [GlyphInstance {
+            origin_px: [4.5, 14.5],
+            ppem: 10.0,
+            glyph_index: gid,
+        }];
+        let img_1x = renderer.render_gray(20, 20, &packed, &inst, 0.0, 1).unwrap();
+        let img_4x = renderer.render_gray(20, 20, &packed, &inst, 0.0, 2).unwrap();
+
+        let corner_1x = img_1x[4 * 20 + 4];
+        let corner_4x = img_4x[4 * 20 + 4];
+        assert!(
+            (125..=131).contains(&corner_1x),
+            "1x axial Slug is expected to over-estimate 90-deg corner near 0.5 (~128), got {corner_1x}"
+        );
+        assert!(
+            (62..=66).contains(&corner_4x),
+            "2x2 sub-box Slug must match exact 0.25 area (~64), got {corner_4x}"
         );
     }
 }

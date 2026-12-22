@@ -4,7 +4,7 @@
 struct Uniforms {
     viewport: vec2<f32>,
     dilation_px: f32,
-    _pad: f32,
+    grid_axis: u32, // 1 => 1x baseline, 2 => 4x (2x2 sub-box), 4 => 16x (4x4 sub-box)
 }
 
 struct GpuGlyphHeader {
@@ -138,13 +138,7 @@ fn calc_coverage(xcov: f32, ycov: f32, xwgt: f32, ywgt: f32) -> f32 {
     return clamp(coverage, 0.0, 1.0);
 }
 
-@fragment
-fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let g = glyphs[in.glyph_index];
-    let ppem = in.ppem;
-    let em_pos = in.em_pos;
-    let margin_em = (1.0 + uniforms.dilation_px) / max(ppem, 1e-3);
-
+fn eval_slug_sample(em_pos: vec2<f32>, sub_ppem: f32, g: GpuGlyphHeader, margin_em: f32) -> f32 {
     let bbox_size = max(g.bbox_max - g.bbox_min, vec2<f32>(1e-6, 1e-6));
     let norm = (em_pos - g.bbox_min) / bbox_size;
 
@@ -164,7 +158,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
             let p3 = curve.p3 - em_pos;
             let code = calc_root_code(p1.y, p2.y, p3.y);
             if code != 0u {
-                let r = solve_horiz_poly(p1, p2, p3) * ppem;
+                let r = solve_horiz_poly(p1, p2, p3) * sub_ppem;
                 if (code & 1u) != 0u {
                     xcov = xcov + clamp(r.x + 0.5, 0.0, 1.0);
                     xwgt = max(xwgt, clamp(1.0 - abs(r.x) * 2.0, 0.0, 1.0));
@@ -193,7 +187,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
             let p3 = curve.p3 - em_pos;
             let code = calc_root_code(p1.x, p2.x, p3.x);
             if code != 0u {
-                let r = solve_vert_poly(p1, p2, p3) * ppem;
+                let r = solve_vert_poly(p1, p2, p3) * sub_ppem;
                 if (code & 1u) != 0u {
                     ycov = ycov - clamp(r.x + 0.5, 0.0, 1.0);
                     ywgt = max(ywgt, clamp(1.0 - abs(r.x) * 2.0, 0.0, 1.0));
@@ -206,6 +200,34 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         }
     }
 
-    let cov = calc_coverage(xcov, ycov, xwgt, ywgt);
+    return calc_coverage(xcov, ycov, xwgt, ywgt);
+}
+
+@fragment
+fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    let g = glyphs[in.glyph_index];
+    let ppem = max(in.ppem, 1e-3);
+    let axis = max(uniforms.grid_axis, 1u);
+    let axis_f = f32(axis);
+    let sub_ppem = ppem * axis_f;
+    let margin_em = (1.0 + uniforms.dilation_px) / sub_ppem;
+
+    if axis == 1u {
+        let cov = eval_slug_sample(in.em_pos, ppem, g, margin_em);
+        return vec4<f32>(cov, cov, cov, cov);
+    }
+
+    // Uniform axis × axis sub-box partition of the pixel square [px, px+1] × [py, py+1].
+    let step_em = 1.0 / sub_ppem;
+    let start = -0.5 * (axis_f - 1.0);
+    var sum: f32 = 0.0;
+    for (var sy: u32 = 0u; sy < axis; sy = sy + 1u) {
+        let dy = (start + f32(sy)) * step_em;
+        for (var sx: u32 = 0u; sx < axis; sx = sx + 1u) {
+            let dx = (start + f32(sx)) * step_em;
+            sum = sum + eval_slug_sample(in.em_pos + vec2<f32>(dx, dy), sub_ppem, g, margin_em);
+        }
+    }
+    let cov = sum / (axis_f * axis_f);
     return vec4<f32>(cov, cov, cov, cov);
 }
