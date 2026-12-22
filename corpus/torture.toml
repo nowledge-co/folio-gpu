@@ -1,0 +1,210 @@
+# Deterministic CJK + Math + Optical Typesetting GPU Torture Corpus
+#
+# Categories:
+#   - baseline_latin:    Sanity checks proving the CPU/GPU harness & TrueType glyf path work cleanly
+#   - dense_cjk_cff:     High-stroke-count CJK ideographs from CFF cubic .otf across continuous small-to-large ppem
+#   - subpixel_sparkle:  Non-integer scales & subpixel origins designed to expose f32 quadratic root dropouts ("sparkles")
+#   - clreq_bilingual:   W3C CLREQ hanging margin, nested punctuation compression, and CJK/Latin autospace
+#   - math_opentype:     OpenType MATH glyphs, integrals, radicals, and fraction axis alignment
+
+[defaults]
+ssaa_axis = 8               # 8x8 = 64x CPU supersampling golden reference
+cubic_tolerance_em = 0.0004 # 4e-4 em CFF cubic->quadratic deviation cap
+h_bands = 16
+v_bands = 16
+min_psnr_db = 45.0
+max_sparkles = 0
+
+# --- A. Baseline Latin (TrueType glyf) ---
+
+[[cases]]
+id = "latin_glyf_64px"
+category = "baseline_latin"
+font = "NotoSerif-Regular.ttf"
+text = "AgQ&"
+ppem = 64.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "latin_glyf_16px"
+category = "baseline_latin"
+font = "NotoSerif-Regular.ttf"
+text = "Nowledge"
+ppem = 16.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 42.0
+
+[[cases]]
+id = "latin_glyf_128px_zoom"
+category = "baseline_latin"
+font = "NotoSerif-Regular.ttf"
+text = "R"
+ppem = 128.0
+subpixel_offset = [0.25, 0.25]
+min_psnr_db = 45.0
+
+# --- B. Dense CJK CFF Cubic Outlines (Small & Continuous PPEM) ---
+
+[[cases]]
+id = "cjk_cff_yu_10px"
+category = "dense_cjk_cff"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "鬱"
+ppem = 10.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "cjk_cff_yu_12px"
+category = "dense_cjk_cff"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "鬱"
+ppem = 12.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "cjk_cff_da_11px"
+category = "dense_cjk_cff"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "龘"
+ppem = 11.0
+subpixel_offset = [0.17, 0.31]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "cjk_cff_nang_14px"
+category = "dense_cjk_cff"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "齉"
+ppem = 14.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "cjk_cff_dense_trio_12px"
+category = "dense_cjk_cff"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "龘鬱齉"
+ppem = 12.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "cjk_cff_dense_trio_48px"
+category = "dense_cjk_cff"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "龘鬱齉"
+ppem = 48.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "cjk_cff_xi_ying_9px"
+category = "dense_cjk_cff"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "曦贏"
+ppem = 9.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0
+
+# --- C. Degenerate Curve & Subpixel Sparkle Traps ---
+
+[[cases]]
+id = "sparkle_yong_13_37px"
+category = "subpixel_sparkle"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "永木"
+ppem = 13.37
+subpixel_offset = [0.17, 0.5]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "sparkle_sharp_serif_27_13px"
+category = "subpixel_sparkle"
+font = "NotoSerif-Regular.ttf"
+text = "XMWV"
+ppem = 27.13
+subpixel_offset = [0.33, 0.67]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "sparkle_extreme_zoom_256px"
+category = "subpixel_sparkle"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "永"
+ppem = 256.0
+subpixel_offset = [0.5, 0.5]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "sparkle_tiny_8px_cjk"
+category = "subpixel_sparkle"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "知识图谱"
+ppem = 8.0
+subpixel_offset = [0.25, 0.75]
+min_psnr_db = 45.0
+
+# --- D. CLREQ Bilingual Optical Typesetting ---
+
+[[cases]]
+id = "clreq_nested_brackets_24px"
+category = "clreq_bilingual"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "「『（《中西文120fps标点挤压》）』」"
+ppem = 24.0
+subpixel_offset = [0.0, 0.0]
+clreq = true
+min_psnr_db = 45.0
+
+[[cases]]
+id = "clreq_bilingual_sentence_18px"
+category = "clreq_bilingual"
+font = "NotoSerifCJKsc-Regular.otf"
+text = "「Nowledge Mem」的2026年GPU渲染。"
+ppem = 18.0
+subpixel_offset = [0.0, 0.0]
+clreq = true
+min_psnr_db = 45.0
+
+# --- E. OpenType MATH Outlines & Fraction Axis Layout ---
+
+[[cases]]
+id = "math_cff_integral_sigma_36px"
+category = "math_opentype"
+font = "STIXTwoMath-Regular.otf"
+text = "∫∑√∞∂∇"
+ppem = 36.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "math_cff_integral_small_11px"
+category = "math_opentype"
+font = "STIXTwoMath-Regular.otf"
+text = "∫∑√∞"
+ppem = 11.0
+subpixel_offset = [0.19, 0.41]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "math_glyf_symbols_32px"
+category = "math_opentype"
+font = "NotoSansMath-Regular.ttf"
+text = "∫∑√πλΩ"
+ppem = 32.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0
+
+[[cases]]
+id = "math_cff_fraction_box_32px"
+category = "math_opentype"
+font = "STIXTwoMath-Regular.otf"
+text = "∑="
+numerator = "α+β"
+denominator = "√(1+x)"
+ppem = 32.0
+subpixel_offset = [0.0, 0.0]
+min_psnr_db = 45.0

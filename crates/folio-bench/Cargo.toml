@@ -1,0 +1,15 @@
+[package]
+name = "folio-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+curve-prep = { path = "../curve-prep" }
+golden-diff = { path = "../golden-diff" }
+serde.workspace = true
+serde_json.workspace = true
+slug-wgpu = { path = "../slug-wgpu" }
+thiserror.workspace = true
+toml.workspace = true

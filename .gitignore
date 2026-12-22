@@ -1,0 +1,5 @@
+/target/
+/artifacts/
+/fonts/*.otf
+/fonts/*.ttf
+.DS_Store

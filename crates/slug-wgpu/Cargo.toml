@@ -1,0 +1,13 @@
+[package]
+name = "slug-wgpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+curve-prep = { path = "../curve-prep" }
+pollster.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+wgpu.workspace = true

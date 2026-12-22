@@ -1,0 +1,12 @@
+[package]
+name = "golden-diff"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+curve-prep = { path = "../curve-prep" }
+png.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tiny-skia.workspace = true

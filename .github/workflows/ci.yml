@@ -1,0 +1,39 @@
+name: CI (Headless Lavapipe)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Mesa Vulkan software driver (Lavapipe)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers vulkan-tools
+
+      - name: Fetch OFL CJK and Math fonts
+        run: bash scripts/fetch-fonts.sh
+
+      - name: Run unit and GPU smoke tests
+        env:
+          WGPU_BACKEND: vulkan
+        run: cargo test --workspace
+
+      - name: Run deterministic torture evaluation
+        env:
+          WGPU_BACKEND: vulkan
+        run: cargo run --release -p folio-bench -- eval --out artifacts --with-perf=false
+
+      - name: Upload visual diff artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diffs
+          path: artifacts/

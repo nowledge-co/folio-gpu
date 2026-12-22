@@ -1,0 +1,10 @@
+[package]
+name = "curve-prep"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+skrifa.workspace = true
+thiserror.workspace = true
